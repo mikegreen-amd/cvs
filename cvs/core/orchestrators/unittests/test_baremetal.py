@@ -72,22 +72,6 @@ class TestBaremetalOrchestrator(unittest.TestCase):
         self.assertTrue(orch.cleanup(orch.hosts))
 
     @patch("cvs.core.orchestrators.baremetal.Pssh")
-    def test_exec_sudo_param_prefixes_cmd(self, _mock_pssh):
-        orch = BaremetalOrchestrator(MagicMock(), _make_orch_config())
-        orch.all = MagicMock()
-        orch.all.exec.return_value = {"10.0.0.1": "ok", "10.0.0.2": "ok"}
-        orch.exec("ls", timeout=5, sudo=True)
-        orch.all.exec.assert_called_once_with("sudo ls", timeout=5, detailed=False)
-
-    @patch("cvs.core.orchestrators.baremetal.Pssh")
-    def test_exec_on_head_sudo_param_prefixes_cmd(self, _mock_pssh):
-        orch = BaremetalOrchestrator(MagicMock(), _make_orch_config())
-        orch.head = MagicMock()
-        orch.head.exec.return_value = {"10.0.0.1": "ok"}
-        orch.exec_on_head("hostname", timeout=10, sudo=True)
-        orch.head.exec.assert_called_once_with("sudo hostname", timeout=10, detailed=False)
-
-    @patch("cvs.core.orchestrators.baremetal.Pssh")
     def test_use_sudo_defaults_true_when_orch_sudo_absent(self, _mock_pssh):
         orch = BaremetalOrchestrator(MagicMock(), _make_orch_config())
         self.assertTrue(orch.use_sudo)

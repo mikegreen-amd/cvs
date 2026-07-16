@@ -108,17 +108,17 @@ class TestContainerOrchestrator(unittest.TestCase):
         orch = ContainerOrchestrator(MagicMock(), cfg)
         self.assertFalse(orch.use_sudo)
 
-    def test_exec_passes_sudo_param_to_runtime(self):
+    def test_exec_delegates_to_runtime(self):
         orch, runtime = self._make()
         orch.container_id = "cvs_iter_test"
-        orch.exec("whoami", sudo=True)
-        runtime.exec.assert_called_once_with("cvs_iter_test", "whoami", None, None, False, sudo=True)
+        orch.exec("whoami")
+        runtime.exec.assert_called_once_with("cvs_iter_test", "whoami", None, None, False)
 
-    def test_exec_on_head_passes_sudo_param_to_runtime(self):
+    def test_exec_on_head_delegates_to_runtime(self):
         orch, runtime = self._make()
         orch.container_id = "cvs_iter_test"
-        orch.exec_on_head("whoami", sudo=True)
-        runtime.exec_on_head.assert_called_once_with("cvs_iter_test", "whoami", None, sudo=True)
+        orch.exec_on_head("whoami")
+        runtime.exec_on_head.assert_called_once_with("cvs_iter_test", "whoami", None)
 
     def test_init_overrides_ssh_port_to_container_sshd(self):
         orch, _ = self._make()

@@ -70,7 +70,6 @@ class OrchestratorConfig:
     - orch_sudo: Optional bool gating the hardcoded `sudo` prefix on internal orchestrator/
           runtime commands (DockerRuntime's docker CLI calls, MPI hostfile cleanup)
           [default: True]. Set to False for clusters where the SSH user has no sudo access.
-          Independent of the per-call `sudo` parameter on exec()/exec_on_head().
     - container: Optional container configuration for docker orchestrator [default: {}]
           Example container configuration:
           ```json

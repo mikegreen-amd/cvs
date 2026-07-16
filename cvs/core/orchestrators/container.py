@@ -597,7 +597,7 @@ class ContainerOrchestrator(BaremetalOrchestrator):
             container_name = f"{username}_{sanitized_image}"
         return container_name
 
-    def exec(self, cmd, hosts=None, timeout=None, detailed=False, sudo=False):
+    def exec(self, cmd, hosts=None, timeout=None, detailed=False):
         """
         Execute command in running containers.
 
@@ -606,9 +606,6 @@ class ContainerOrchestrator(BaremetalOrchestrator):
             hosts: Target hosts (if None, uses all hosts)
             timeout: Command timeout
             detailed: If True, return detailed execution info including exit_code
-            sudo: If True, prefix cmd with `sudo ` *inside* the container.
-                Independent of the config-driven orch_sudo flag (self.use_sudo),
-                which only gates the host-level `sudo docker exec` invocation.
 
         Returns:
             Dictionary mapping hosts to execution results
@@ -619,21 +616,20 @@ class ContainerOrchestrator(BaremetalOrchestrator):
         if not self.container_id:
             raise RuntimeError("No containers running. Call setup_containers() first.")
 
-        return self.runtime.exec(self.container_id, cmd, hosts, timeout, detailed, sudo=sudo)
+        return self.runtime.exec(self.container_id, cmd, hosts, timeout, detailed)
 
-    def exec_on_head(self, cmd, timeout=None, sudo=False):
+    def exec_on_head(self, cmd, timeout=None):
         """
         Execute command directly on head node (baremetal).
 
         Args:
             cmd: Command to execute on head node
             timeout: Command timeout
-            sudo: If True, prefix cmd with `sudo ` *inside* the container. See exec().
 
         Returns:
             Dictionary mapping head node to execution result
         """
-        return self.runtime.exec_on_head(self.container_id, cmd, timeout, sudo=sudo)
+        return self.runtime.exec_on_head(self.container_id, cmd, timeout)
 
     def distribute_using_mpi(
         self,

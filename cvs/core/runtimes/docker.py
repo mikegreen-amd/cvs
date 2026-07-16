@@ -195,20 +195,13 @@ class DockerRuntime:
 
         return success
 
-    def exec(self, container_name, cmd, hosts=None, timeout=None, detailed=False, sudo=False):
+    def exec(self, container_name, cmd, hosts=None, timeout=None, detailed=False):
         """Execute command in running Docker containers.
 
         cmd is wrapped in `bash -c` so shell features (cd, ;, &&, |, globs,
         redirects) run inside the container -- docker exec uses execve with
         no implicit shell.
-
-        Args:
-            sudo: If True, prefix cmd with `sudo ` *inside* the container.
-                Independent of the host-level `sudo docker exec` prefix, which
-                is instead gated by the orchestrator's orch_sudo config value.
         """
-        if sudo:
-            cmd = f'sudo {cmd}'
         exec_cmd = f"{self._sudo()}docker exec {container_name} bash -c {shlex.quote(cmd)}"
         if hosts:
             # Build a fresh Pssh for the host subset, mirroring
@@ -228,11 +221,9 @@ class DockerRuntime:
 
         return self.orchestrator.all.exec(exec_cmd, timeout=timeout, detailed=detailed)
 
-    def exec_on_head(self, container_name, cmd, timeout=None, sudo=False):
+    def exec_on_head(self, container_name, cmd, timeout=None):
         """Execute command directly on head node (container). See exec() for
-        the bash -c wrap rationale and the sudo parameter semantics."""
-        if sudo:
-            cmd = f'sudo {cmd}'
+        the bash -c wrap rationale."""
         exec_cmd = f"{self._sudo()}docker exec {container_name} bash -c {shlex.quote(cmd)}"
         return self.orchestrator.head.exec(exec_cmd, timeout=timeout)
 

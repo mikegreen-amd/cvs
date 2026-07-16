@@ -28,12 +28,12 @@ class EnrootRuntime:
         self.log.error("Enroot runtime not yet implemented")
         return {}
 
-    def exec(self, container_name, cmd, hosts=None, timeout=None, sudo=False):
+    def exec(self, container_name, cmd, hosts=None, timeout=None):
         """Execute in Enroot containers - not yet implemented."""
         self.log.error("Enroot runtime not yet implemented")
         return {}
 
-    def exec_on_head(self, container_name, cmd, timeout=None, sudo=False):
+    def exec_on_head(self, container_name, cmd, timeout=None):
         """Execute on head in Enroot containers - not yet implemented."""
         self.log.error("Enroot runtime not yet implemented")
         return {}

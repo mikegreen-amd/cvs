@@ -156,29 +156,28 @@ class TestDockerRuntimeSudoGating(unittest.TestCase):
         self.assertTrue(captured[0].startswith("docker run"))
         self.assertNotIn("sudo", captured[0])
 
-    def test_exec_sudo_param_prefixes_in_container_cmd_only(self):
+    def test_exec_docker_exec_prefixed_when_orch_sudo_true(self):
         orchestrator = MagicMock()
-        orchestrator.use_sudo = False  # host-level docker exec should be unprefixed
+        orchestrator.use_sudo = True
         orchestrator.all.exec.return_value = {"host1": {"output": "", "exit_code": 0}}
         rt = DockerRuntime(MagicMock(), orchestrator)
 
-        rt.exec("cvs_iter_test", "whoami", sudo=True)
+        rt.exec("cvs_iter_test", "whoami")
 
         called_cmd = orchestrator.all.exec.call_args[0][0]
-        self.assertTrue(called_cmd.startswith("docker exec"))
-        self.assertIn("sudo whoami", called_cmd)
+        self.assertTrue(called_cmd.startswith("sudo docker exec"))
 
-    def test_exec_on_head_sudo_param_prefixes_in_container_cmd_only(self):
+    def test_exec_on_head_docker_exec_not_prefixed_when_orch_sudo_false(self):
         orchestrator = MagicMock()
-        orchestrator.use_sudo = True
+        orchestrator.use_sudo = False
         orchestrator.head.exec.return_value = {"exit_code": 0}
         rt = DockerRuntime(MagicMock(), orchestrator)
 
-        rt.exec_on_head("cvs_iter_test", "whoami", sudo=False)
+        rt.exec_on_head("cvs_iter_test", "whoami")
 
         called_cmd = orchestrator.head.exec.call_args[0][0]
-        self.assertTrue(called_cmd.startswith("sudo docker exec"))
-        self.assertNotIn("sudo whoami", called_cmd)
+        self.assertTrue(called_cmd.startswith("docker exec"))
+        self.assertNotIn("sudo", called_cmd)
 
 
 if __name__ == "__main__":

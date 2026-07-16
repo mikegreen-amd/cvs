@@ -31,7 +31,7 @@ class Orchestrator(ABC):
         self.stop_on_errors = stop_on_errors
 
     @abstractmethod
-    def exec(self, cmd, hosts=None, timeout=None, sudo=False):
+    def exec(self, cmd, hosts=None, timeout=None):
         """
         Execute command across hosts using the orchestrator's execution strategy.
 
@@ -42,9 +42,6 @@ class Orchestrator(ABC):
             cmd: Command to execute
             hosts: Target hosts (if None, uses all hosts)
             timeout: Command timeout in seconds
-            sudo: If True, prefix cmd with `sudo `. Independent of the
-                config-driven orch_sudo flag, which only gates CVS's own
-                internal commands, not caller-supplied cmd.
 
         Returns:
             Dictionary mapping hosts to execution results
@@ -52,14 +49,13 @@ class Orchestrator(ABC):
         pass
 
     @abstractmethod
-    def exec_on_head(self, cmd, timeout=None, sudo=False):
+    def exec_on_head(self, cmd, timeout=None):
         """
         Execute command on head node only.
 
         Args:
             cmd: Command to execute
             timeout: Command timeout in seconds
-            sudo: If True, prefix cmd with `sudo `. See exec().
 
         """
         pass
