@@ -29,11 +29,11 @@ class ContainerRuntime(Protocol):
         """
         ...
 
-    def exec(self, container_name, cmd, hosts=None, timeout=None):
+    def exec(self, container_name, cmd, hosts=None, timeout=None, sudo=False):
         """Execute command in running containers."""
         ...
 
-    def exec_on_head(self, container_name, cmd, timeout=None):
+    def exec_on_head(self, container_name, cmd, timeout=None, sudo=False):
         """Execute command directly on head node (baremetal)."""
         ...
 

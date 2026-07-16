@@ -232,6 +232,38 @@ class TestOrchestratorConfig(unittest.TestCase):
             OrchestratorConfig.from_configs(cluster)
         self.assertEqual(ctx.exception.code, 1)
 
+    def test_orch_sudo_defaults_to_true_when_absent(self):
+        cfg = _make_orch_config()
+        self.assertTrue(cfg.orch_sudo)
+
+    def test_orch_sudo_reads_explicit_false(self):
+        cfg = OrchestratorConfig(
+            orchestrator="baremetal",
+            node_dict={"10.0.0.1": {}},
+            username="testuser",
+            priv_key_file="/dev/null",
+            password=None,
+            head_node_dict={"mgmt_ip": "10.0.0.1"},
+            container={},
+            orch_sudo=False,
+        )
+        self.assertFalse(cfg.orch_sudo)
+
+    def test_from_configs_orch_sudo_defaults_to_true_when_absent(self):
+        cluster = {"node_dict": {"1.1.1.1": {}}, "username": "u", "priv_key_file": "/dev/null"}
+        cfg = OrchestratorConfig.from_configs(cluster)
+        self.assertTrue(cfg.orch_sudo)
+
+    def test_from_configs_orch_sudo_reads_explicit_false(self):
+        cluster = {
+            "node_dict": {"1.1.1.1": {}},
+            "username": "u",
+            "priv_key_file": "/dev/null",
+            "orch_sudo": False,
+        }
+        cfg = OrchestratorConfig.from_configs(cluster)
+        self.assertFalse(cfg.orch_sudo)
+
     def test_from_configs_does_not_trip_changeme_in_testsuite(self):
         # Regression test for the orch-fixture <changeme> regression: testsuite
         # subsections (transferbench, rvs, ...) legitimately use <changeme> as a

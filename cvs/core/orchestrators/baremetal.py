@@ -49,6 +49,11 @@ class BaremetalOrchestrator(Orchestrator):
         self.pkey = config.get('priv_key_file')
         self.password = config.get('password')  # Optional
 
+        # Gates the hardcoded `sudo` prefix on internal commands (MPI hostfile
+        # cleanup here; DockerRuntime's docker CLI calls in ContainerOrchestrator).
+        # Independent of the per-call `sudo` parameter on exec()/exec_on_head().
+        self.use_sudo = config.get('orch_sudo', True)
+
         # Initialize TWO ParallelSSH handles like original CVS pattern:
         # head - Single head node (for mpirun, result collection, etc.)
         # all - Parallel across all nodes (for setup, cleanup, verification)
@@ -71,7 +76,7 @@ class BaremetalOrchestrator(Orchestrator):
             stop_on_errors=self.stop_on_errors,
         )
 
-    def exec(self, cmd, hosts=None, timeout=None, detailed=False):
+    def exec(self, cmd, hosts=None, timeout=None, detailed=False, sudo=False):
         """
         Execute command across hosts via SSH (baremetal execution).
 
@@ -81,10 +86,16 @@ class BaremetalOrchestrator(Orchestrator):
             timeout: Command timeout
             detailed: If True, return detailed execution info including
                 exit_code (mirrors ContainerOrchestrator.exec).
+            sudo: If True, prefix cmd with `sudo `. Independent of the
+                config-driven orch_sudo flag (self.use_sudo), which only
+                gates CVS's own internal commands, not caller-supplied cmd.
 
         Returns:
             Dictionary mapping hosts to execution results
         """
+        if sudo:
+            cmd = f'sudo {cmd}'
+
         if hosts is None:
             hosts = self.hosts
 
@@ -104,7 +115,7 @@ class BaremetalOrchestrator(Orchestrator):
             )
             return pssh.exec(cmd, timeout=timeout, detailed=detailed)
 
-    def exec_on_head(self, cmd, timeout=None, detailed=False):
+    def exec_on_head(self, cmd, timeout=None, detailed=False, sudo=False):
         """
         Execute command on head node only via SSH.
 
@@ -112,10 +123,13 @@ class BaremetalOrchestrator(Orchestrator):
             cmd: Command to execute
             timeout: Command timeout
             detailed: See exec().
+            sudo: If True, prefix cmd with `sudo `. See exec().
 
         Returns:
             Dictionary mapping head node to execution result
         """
+        if sudo:
+            cmd = f'sudo {cmd}'
         return self.head.exec(cmd, timeout=timeout, detailed=detailed)
 
     def setup_env(self, hosts, env_script=None):
@@ -189,8 +203,8 @@ class BaremetalOrchestrator(Orchestrator):
             host_file_params += f'{host} slots={ranks_per_host}\n'
 
         # Create hostfile on head node
-        cmd = 'sudo rm -f /tmp/mpi_hosts.txt'
-        self.exec_on_head(cmd)
+        cmd = 'rm -f /tmp/mpi_hosts.txt'
+        self.exec_on_head(cmd, sudo=self.use_sudo)
 
         cmd = f'bash -c \'echo "{host_file_params}" > /tmp/mpi_hosts.txt\''
         self.exec_on_head(cmd)

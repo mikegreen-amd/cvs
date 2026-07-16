@@ -122,6 +122,9 @@ Top-level parameters
    * - ``container``
      - ``{}``
      - Container backend configuration. Required when ``orchestrator`` is ``container``. See the next section.
+   * - ``orch_sudo``
+     - ``true``
+     - Optional. Gates the ``sudo`` prefix CVS adds to its own internal commands: the Docker CLI calls made by ``DockerRuntime`` (``docker run``/``exec``/``rm``/``ps``/``load``) and the MPI hostfile cleanup in ``BaremetalOrchestrator``. Set to ``false`` if the SSH user has no sudo access (for example is already in the ``docker`` group).
 
 Container block
 ===============
@@ -226,7 +229,7 @@ Prerequisites on each cluster node
 
 To use the container backend, every cluster node must have:
 
-- **Docker installed** with passwordless ``sudo docker`` for the SSH user.
+- **Docker installed** with passwordless ``sudo docker`` for the SSH user (or, if the user already has direct Docker access without sudo, set ``orch_sudo: false`` in the cluster file).
 - **Host driver loaded** so ``/dev/kfd``, ``/dev/dri/*``, and ``/dev/infiniband/*`` (when RDMA is in scope) are present for passthrough.
 - **SSH user home directory accessible**. The orchestrator mounts ``~/.ssh`` as ``/host_ssh`` and copies keys into ``/root/.ssh`` inside the container so that the in-container ``sshd`` on port ``2224`` can authenticate.
 - **Container image** either pre-loaded on every node (``docker load``) or pullable from a reachable registry. The image must contain ``openssh-server`` (for the in-container ``sshd``) and the workload binaries the suite invokes (for example ``/opt/rocm/bin/rvs``).

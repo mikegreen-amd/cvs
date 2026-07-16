@@ -67,6 +67,10 @@ class OrchestratorConfig:
     - priv_key_file: Path to SSH private key file [required, no default]
     - password: Optional SSH password (if not using key-based auth) [default: None]
     - head_node_dict: Optional head node configuration with 'mgmt_ip' key [default: {}]
+    - orch_sudo: Optional bool gating the hardcoded `sudo` prefix on internal orchestrator/
+          runtime commands (DockerRuntime's docker CLI calls, MPI hostfile cleanup)
+          [default: True]. Set to False for clusters where the SSH user has no sudo access.
+          Independent of the per-call `sudo` parameter on exec()/exec_on_head().
     - container: Optional container configuration for docker orchestrator [default: {}]
           Example container configuration:
           ```json
@@ -125,6 +129,10 @@ class OrchestratorConfig:
         self.head_node_dict = kwargs.get('head_node_dict', {})
         # Normalize here (not in from_configs) so direct construction is validated too.
         self.container = _resolve_container_lifetime(kwargs.get('container', {}))
+        # Optional: gates the hardcoded `sudo` prefixes on internal orchestrator/runtime
+        # commands (DockerRuntime's docker CLI calls, the MPI hostfile cleanup). Defaults
+        # to True so existing clusters that rely on passwordless sudo see no behavior change.
+        self.orch_sudo = kwargs.get('orch_sudo', True)
 
     def get(self, key, default=None):
         """Get configuration value with default."""
@@ -195,6 +203,7 @@ class OrchestratorConfig:
             'priv_key_file': merged_config.get('priv_key_file'),
             'password': merged_config.get('password'),
             'head_node_dict': merged_config.get('head_node_dict', {}),
+            'orch_sudo': merged_config.get('orch_sudo', True),
             'container': merged_config.get('container', {}),
         }
 

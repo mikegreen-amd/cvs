@@ -15,9 +15,17 @@ class DockerRuntime:
         self.log = log
         self.orchestrator = orchestrator  # Reference to orchestrator for SSH execution
 
+    def _sudo(self):
+        """`sudo ` prefix for the host-level docker CLI call, gated by the
+        orchestrator's config-driven orch_sudo flag (default True). Independent
+        of the `sudo` parameter on exec()/exec_on_head(), which controls the
+        command running *inside* the container, not the docker CLI invocation
+        on the host."""
+        return 'sudo ' if getattr(self.orchestrator, 'use_sudo', True) else ''
+
     def check_image_exists(self, image_name):
         """Check if the Docker image exists on all nodes."""
-        cmd = f"sudo docker images --format '{{{{.Repository}}}}:{{{{.Tag}}}}' | grep -q '^{image_name}$'"
+        cmd = f"{self._sudo()}docker images --format '{{{{.Repository}}}}:{{{{.Tag}}}}' | grep -q '^{image_name}$'"
         result = self.orchestrator.all.exec(cmd, timeout=30, detailed=True)
         # If grep succeeds (exit 0), image exists; if not, not found
         return all(res.get('exit_code') == 0 for res in result.values())
@@ -121,13 +129,13 @@ class DockerRuntime:
             else:
                 self.log.info(f"Image {container_config['image']} already exists, skipping tar load")
 
-        cmd = f"sudo docker run -d --name {container_name} {all_args_str} {image} sleep infinity"
+        cmd = f"{self._sudo()}docker run -d --name {container_name} {all_args_str} {image} sleep infinity"
 
         self.log.info(f"Starting long-running containers on {len(self.orchestrator.hosts)} nodes: {container_name}")
         self.log.debug(f"Container start command: {cmd}")
 
         # Remove any existing container with the same name
-        remove_cmd = f"sudo docker rm -f {container_name} || true"
+        remove_cmd = f"{self._sudo()}docker rm -f {container_name} || true"
         self.orchestrator.all.exec(remove_cmd, timeout=30, print_console=False)
 
         result = self.orchestrator.all.exec(cmd, timeout=60, detailed=True)
@@ -156,7 +164,7 @@ class DockerRuntime:
             actually-running container name found on that host, or empty), and
             'exit_code' (int, exit code of the underlying ``docker ps`` probe).
         """
-        cmd = f"sudo docker ps --filter name=^{container_name}$ --filter status=running --format '{{{{.Names}}}}'"
+        cmd = f"{self._sudo()}docker ps --filter name=^{container_name}$ --filter status=running --format '{{{{.Names}}}}'"
         raw = self.orchestrator.all.exec(cmd, timeout=30, detailed=True)
         out = {}
         for host, res in raw.items():
@@ -178,7 +186,7 @@ class DockerRuntime:
         self.log.info(f"Stopping containers: {container_name}")
 
         # Force remove container (stops if running)
-        cmd = f"sudo docker rm -f {container_name} 2>/dev/null || true"
+        cmd = f"{self._sudo()}docker rm -f {container_name} 2>/dev/null || true"
         result = self.orchestrator.all.exec(cmd, timeout=30, print_console=False, detailed=True)
 
         success = all(output['exit_code'] == 0 for output in result.values())
@@ -187,14 +195,21 @@ class DockerRuntime:
 
         return success
 
-    def exec(self, container_name, cmd, hosts=None, timeout=None, detailed=False):
+    def exec(self, container_name, cmd, hosts=None, timeout=None, detailed=False, sudo=False):
         """Execute command in running Docker containers.
 
         cmd is wrapped in `bash -c` so shell features (cd, ;, &&, |, globs,
         redirects) run inside the container -- docker exec uses execve with
         no implicit shell.
+
+        Args:
+            sudo: If True, prefix cmd with `sudo ` *inside* the container.
+                Independent of the host-level `sudo docker exec` prefix, which
+                is instead gated by the orchestrator's orch_sudo config value.
         """
-        exec_cmd = f"sudo docker exec {container_name} bash -c {shlex.quote(cmd)}"
+        if sudo:
+            cmd = f'sudo {cmd}'
+        exec_cmd = f"{self._sudo()}docker exec {container_name} bash -c {shlex.quote(cmd)}"
         if hosts:
             # Build a fresh Pssh for the host subset, mirroring
             # BaremetalOrchestrator.exec's subset branch.
@@ -213,10 +228,12 @@ class DockerRuntime:
 
         return self.orchestrator.all.exec(exec_cmd, timeout=timeout, detailed=detailed)
 
-    def exec_on_head(self, container_name, cmd, timeout=None):
+    def exec_on_head(self, container_name, cmd, timeout=None, sudo=False):
         """Execute command directly on head node (container). See exec() for
-        the bash -c wrap rationale."""
-        exec_cmd = f"sudo docker exec {container_name} bash -c {shlex.quote(cmd)}"
+        the bash -c wrap rationale and the sudo parameter semantics."""
+        if sudo:
+            cmd = f'sudo {cmd}'
+        exec_cmd = f"{self._sudo()}docker exec {container_name} bash -c {shlex.quote(cmd)}"
         return self.orchestrator.head.exec(exec_cmd, timeout=timeout)
 
     @staticmethod
@@ -280,7 +297,7 @@ class DockerRuntime:
 
     def load_image(self, tar_path, timeout=None):
         """Load container image from tar file on all hosts."""
-        cmd = f"sudo docker load < {tar_path}"
+        cmd = f"{self._sudo()}docker load < {tar_path}"
         timeout = timeout or 600  # Default 10 minutes
 
         # Load on all hosts for image distribution

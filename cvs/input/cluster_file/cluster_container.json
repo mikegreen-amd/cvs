@@ -8,6 +8,10 @@
     "_key_comment": "Absolute path to the SSH private key. Same key is used for all nodes.",
     "priv_key_file": "/home/{user-id}/.ssh/id_rsa",
 
+    "_orch_sudo_comment": "Optional. Gates the sudo prefix CVS adds to its own internal commands (Docker CLI calls here, e.g. docker run/exec/rm). Defaults to true. Set to false if the SSH user has no sudo access (e.g. is already in the docker group).",
+
+
+
     "_head_comment": "Head node. mgmt_ip MUST match one of the keys in node_dict.",
     "head_node_dict": {
         "mgmt_ip": "{xx.xx.xx.xx|hostname-1}"

@@ -49,6 +49,8 @@ Consumed by `ContainerOrchestrator` in [`cvs/core/orchestrators/container.py`](.
 | `runtime.name` | str | `"docker"` | Container runtime. Supported: `docker` (concrete), `enroot` (stub). |
 | `runtime.args` | dict | `{}` | Backend-specific runtime arguments (see below). Defaults from `DEFAULT_CONTAINER_ARGS` in [`cvs/core/orchestrators/container.py`](../../core/orchestrators/container.py) apply for any key omitted here. |
 
+This is separate from the top-level, optional `orch_sudo` key (bool, default `true`) read by `OrchestratorConfig`. It gates the `sudo` prefix CVS adds to its own internal commands -- the Docker CLI calls made by `DockerRuntime` (`docker run`/`exec`/`rm`/`ps`/`load`) and the MPI hostfile cleanup in `BaremetalOrchestrator`. Set it to `false` if the SSH user already has passwordless access to the resources it needs (e.g. is in the `docker` group) and sudo would fail or isn't installed.
+
 ### `runtime.args` (docker) reference
 
 List args (`volumes`, `devices`, `cap_add`, `security_opt`, `group_add`,
@@ -81,7 +83,7 @@ RDMA-ready container; the keys below are only needed to extend or override.
 
 ## Prerequisites on each cluster node
 
-- **Docker** installed and the SSH user has passwordless `sudo docker`.
+- **Docker** installed and the SSH user has passwordless `sudo docker` (or, if the user already has direct Docker access without sudo, set `orch_sudo: false` in the cluster file).
 - **Host driver** loaded so `/dev/kfd` and `/dev/dri/*` (and `/dev/infiniband/*` if RDMA is in scope) are present for passthrough.
 - **`~/.ssh/`** of the SSH user is reachable; the orchestrator mounts it as `/host_ssh` and copies keys into `/root/.ssh` inside the container so `setup_sshd` can start an in-container sshd on port 2224.
 - **The image** is either pre-loaded on every node (`docker load`) or pullable from a reachable registry. Inside the image you need: `openssh-server` (for the in-container sshd), the workload binaries the suite invokes (e.g. `/opt/rocm/bin/rvs`), and any ROCm runtime libs the workload needs.

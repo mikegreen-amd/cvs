@@ -71,6 +71,67 @@ class TestBaremetalOrchestrator(unittest.TestCase):
         orch = BaremetalOrchestrator(MagicMock(), _make_orch_config())
         self.assertTrue(orch.cleanup(orch.hosts))
 
+    @patch("cvs.core.orchestrators.baremetal.Pssh")
+    def test_exec_sudo_param_prefixes_cmd(self, _mock_pssh):
+        orch = BaremetalOrchestrator(MagicMock(), _make_orch_config())
+        orch.all = MagicMock()
+        orch.all.exec.return_value = {"10.0.0.1": "ok", "10.0.0.2": "ok"}
+        orch.exec("ls", timeout=5, sudo=True)
+        orch.all.exec.assert_called_once_with("sudo ls", timeout=5, detailed=False)
+
+    @patch("cvs.core.orchestrators.baremetal.Pssh")
+    def test_exec_on_head_sudo_param_prefixes_cmd(self, _mock_pssh):
+        orch = BaremetalOrchestrator(MagicMock(), _make_orch_config())
+        orch.head = MagicMock()
+        orch.head.exec.return_value = {"10.0.0.1": "ok"}
+        orch.exec_on_head("hostname", timeout=10, sudo=True)
+        orch.head.exec.assert_called_once_with("sudo hostname", timeout=10, detailed=False)
+
+    @patch("cvs.core.orchestrators.baremetal.Pssh")
+    def test_use_sudo_defaults_true_when_orch_sudo_absent(self, _mock_pssh):
+        orch = BaremetalOrchestrator(MagicMock(), _make_orch_config())
+        self.assertTrue(orch.use_sudo)
+
+    @patch("cvs.core.orchestrators.baremetal.Pssh")
+    def test_use_sudo_reads_orch_sudo_false_from_config(self, _mock_pssh):
+        config = OrchestratorConfig(
+            orchestrator="baremetal",
+            node_dict={"10.0.0.1": {}, "10.0.0.2": {}},
+            username="testuser",
+            priv_key_file="/dev/null",
+            password=None,
+            head_node_dict={"mgmt_ip": "10.0.0.1"},
+            container={},
+            orch_sudo=False,
+        )
+        orch = BaremetalOrchestrator(MagicMock(), config)
+        self.assertFalse(orch.use_sudo)
+
+    @patch("cvs.core.orchestrators.baremetal.Pssh")
+    def test_build_mpi_cmd_hostfile_cleanup_respects_orch_sudo_false(self, _mock_pssh):
+        config = OrchestratorConfig(
+            orchestrator="baremetal",
+            node_dict={"10.0.0.1": {}, "10.0.0.2": {}},
+            username="testuser",
+            priv_key_file="/dev/null",
+            password=None,
+            head_node_dict={"mgmt_ip": "10.0.0.1"},
+            container={},
+            orch_sudo=False,
+        )
+        orch = BaremetalOrchestrator(MagicMock(), config)
+        orch.head = MagicMock()
+        orch.head.exec.return_value = {"10.0.0.1": {"output": "", "exit_code": 0}}
+        orch.build_mpi_cmd(
+            rank_cmd="echo hi",
+            mpi_hosts=["10.0.0.1", "10.0.0.2"],
+            ranks_per_host=1,
+            env_vars={},
+            mpi_install_dir="/opt/mpi",
+        )
+        first_call_cmd = orch.head.exec.call_args_list[0][0][0]
+        self.assertNotIn("sudo", first_call_cmd)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -96,6 +96,30 @@ class TestContainerOrchestrator(unittest.TestCase):
         orch, _ = self._make()
         self.assertEqual(orch.orchestrator_type, "container")
 
+    def test_init_use_sudo_defaults_true(self):
+        orch, _ = self._make()
+        self.assertTrue(orch.use_sudo)
+
+    def test_init_use_sudo_reads_orch_sudo_false(self):
+        cfg = _make_orch_config()
+        cfg.orch_sudo = False
+        runtime = MagicMock(name="docker_runtime")
+        self.mock_rf.create.return_value = runtime
+        orch = ContainerOrchestrator(MagicMock(), cfg)
+        self.assertFalse(orch.use_sudo)
+
+    def test_exec_passes_sudo_param_to_runtime(self):
+        orch, runtime = self._make()
+        orch.container_id = "cvs_iter_test"
+        orch.exec("whoami", sudo=True)
+        runtime.exec.assert_called_once_with("cvs_iter_test", "whoami", None, None, False, sudo=True)
+
+    def test_exec_on_head_passes_sudo_param_to_runtime(self):
+        orch, runtime = self._make()
+        orch.container_id = "cvs_iter_test"
+        orch.exec_on_head("whoami", sudo=True)
+        runtime.exec_on_head.assert_called_once_with("cvs_iter_test", "whoami", None, sudo=True)
+
     def test_init_overrides_ssh_port_to_container_sshd(self):
         orch, _ = self._make()
         self.assertEqual(orch.ssh_port, 2224)

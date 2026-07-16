@@ -22,7 +22,7 @@ from unittest.mock import MagicMock
 from cvs.core.runtimes.docker import DockerRuntime
 
 
-def _make_runtime(captured):
+def _make_runtime(captured, use_sudo=True):
     """DockerRuntime wired to a MagicMock orchestrator that captures the
     `docker run` cmd string into the supplied list."""
 
@@ -30,13 +30,14 @@ def _make_runtime(captured):
         # The first call DockerRuntime.setup_containers makes is `docker rm -f`
         # for a stale container; the second is the actual `docker run`. We only
         # care about the run cmd.
-        if cmd.startswith("sudo docker run"):
+        if cmd.startswith("sudo docker run") or cmd.startswith("docker run"):
             captured.append(cmd)
         # Mock a successful detailed result so setup_containers returns True.
         return {"host1": {"output": "", "exit_code": 0}}
 
     orchestrator = MagicMock()
     orchestrator.hosts = ["host1"]
+    orchestrator.use_sudo = use_sudo
     orchestrator.all.exec.side_effect = _fake_exec
 
     log = MagicMock()
@@ -129,6 +130,55 @@ class TestDockerRuntimeSetupContainers(unittest.TestCase):
                     captured[0],
                     f"[{label}] '--gpus all' must never appear in docker cmd:\n{captured[0]}",
                 )
+
+
+class TestDockerRuntimeSudoGating(unittest.TestCase):
+    def test_docker_run_prefixed_with_sudo_by_default(self):
+        captured = []
+        rt = _make_runtime(captured, use_sudo=True)
+        rt.setup_containers(
+            container_config=_container_config(),
+            container_name="cvs_iter_test",
+            volumes=["/home/u:/workspace"],
+        )
+        self.assertEqual(len(captured), 1)
+        self.assertTrue(captured[0].startswith("sudo docker run"))
+
+    def test_docker_run_not_prefixed_when_orch_sudo_false(self):
+        captured = []
+        rt = _make_runtime(captured, use_sudo=False)
+        rt.setup_containers(
+            container_config=_container_config(),
+            container_name="cvs_iter_test",
+            volumes=["/home/u:/workspace"],
+        )
+        self.assertEqual(len(captured), 1)
+        self.assertTrue(captured[0].startswith("docker run"))
+        self.assertNotIn("sudo", captured[0])
+
+    def test_exec_sudo_param_prefixes_in_container_cmd_only(self):
+        orchestrator = MagicMock()
+        orchestrator.use_sudo = False  # host-level docker exec should be unprefixed
+        orchestrator.all.exec.return_value = {"host1": {"output": "", "exit_code": 0}}
+        rt = DockerRuntime(MagicMock(), orchestrator)
+
+        rt.exec("cvs_iter_test", "whoami", sudo=True)
+
+        called_cmd = orchestrator.all.exec.call_args[0][0]
+        self.assertTrue(called_cmd.startswith("docker exec"))
+        self.assertIn("sudo whoami", called_cmd)
+
+    def test_exec_on_head_sudo_param_prefixes_in_container_cmd_only(self):
+        orchestrator = MagicMock()
+        orchestrator.use_sudo = True
+        orchestrator.head.exec.return_value = {"exit_code": 0}
+        rt = DockerRuntime(MagicMock(), orchestrator)
+
+        rt.exec_on_head("cvs_iter_test", "whoami", sudo=False)
+
+        called_cmd = orchestrator.head.exec.call_args[0][0]
+        self.assertTrue(called_cmd.startswith("sudo docker exec"))
+        self.assertNotIn("sudo whoami", called_cmd)
 
 
 if __name__ == "__main__":
